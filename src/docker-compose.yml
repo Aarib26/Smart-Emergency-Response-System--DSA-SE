@@ -25,7 +25,7 @@ services:
   # ── Flask application ───────────────────────────────────────────────────────
   sers:
     build: .
-    container_name: sers_app
+    container_name: sers_dsa_app
     ports:
       - "5000:5000"
     environment:
@@ -44,7 +44,7 @@ services:
   # ── PostgreSQL database ─────────────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: sers_postgres
+    container_name: sers_dsa_postgres
     environment:
       POSTGRES_DB:       sers
       POSTGRES_USER:     sers
@@ -63,7 +63,7 @@ services:
   # ── Adminer — live database UI ──────────────────────────────────────────────
   adminer:
     image: adminer:4
-    container_name: sers_adminer
+    container_name: sers_dsa_adminer
     ports:
       - "8080:8080"
     depends_on:

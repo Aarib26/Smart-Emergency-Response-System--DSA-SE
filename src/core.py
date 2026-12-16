@@ -377,6 +377,8 @@ class DispatchSystem:
         self.reset()
 
     def _seed_fleet_if_empty(self):
+        from db_router import init_db
+        init_db()
         existing = get_fleet_units()
         if existing:
             return existing

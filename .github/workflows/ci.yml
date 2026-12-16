@@ -1,0 +1,91 @@
+# ── SERS CI Pipeline ──────────────────────────────────────────────────────────
+# Triggers on every push and pull request to main/master.
+# Steps: install → test → build Docker image → verify container starts.
+
+name: SERS CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+defaults:
+  run:
+    # If your repo root is the parent of Main Code Files, change this to:
+    #   working-directory: "Main Code Files"
+    # If you ran git init INSIDE Main Code Files, leave it as:
+    working-directory: .
+
+jobs:
+  # ── Job 1: Run unit tests ───────────────────────────────────────────────────
+  test:
+    name: Unit Tests (11 tests)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Show workspace (debug)
+        run: |
+          echo "Working directory: $(pwd)"
+          echo "Files here:"
+          ls -la
+          echo "Looking for requirements.txt anywhere:"
+          find . -name "requirements.txt" -not -path "./.git/*"
+
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python test_core.py
+
+  # ── Job 2: Build Docker image (only if tests pass) ─────────────────────────
+  docker:
+    name: Docker Build & Smoke Test
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t sers:ci .
+
+      - name: Start container (offline / SQLite mode — no postgres needed)
+        run: |
+          docker run -d \
+            --name sers_ci \
+            -p 5000:5000 \
+            -e DB_FILE=/tmp/sers_ci.db \
+            sers:ci \
+            python app.py --offline
+          sleep 10
+
+      - name: Smoke test — login page responds 200
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/login)
+          echo "HTTP status: $STATUS"
+          if [ "$STATUS" != "200" ]; then
+            echo "FAIL: expected 200, got $STATUS"
+            docker logs sers_ci
+            exit 1
+          fi
+          echo "PASS: login page is up"
+
+      - name: Stop container
+        if: always()
+        run: docker stop sers_ci && docker rm sers_ci

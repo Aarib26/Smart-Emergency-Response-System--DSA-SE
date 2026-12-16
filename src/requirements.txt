@@ -1,0 +1,6 @@
+flask>=3.0.0
+flask-login>=0.6.0
+networkx>=3.3
+osmnx>=1.9.0
+werkzeug>=3.0.0
+psycopg2-binary>=2.9.0

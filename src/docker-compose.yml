@@ -1,0 +1,75 @@
+# SERS — docker-compose.yml
+#
+# SERVICES
+#   sers      → Flask app         http://localhost:5000
+#   postgres  → PostgreSQL 16     localhost:5432
+#   adminer   → DB web UI         http://localhost:8080
+#
+# USAGE
+#   docker-compose up --build        first run (builds image, provisions DB)
+#   docker-compose up -d             background, subsequent runs
+#   docker-compose down              stop all containers
+#   docker-compose down -v           stop + wipe all data (clean slate)
+#
+# ADMINER LOGIN (http://localhost:8080)
+#   System:   PostgreSQL
+#   Server:   postgres
+#   Username: sers
+#   Password: sers
+#   Database: sers
+
+version: "3.9"
+
+services:
+
+  # ── Flask application ───────────────────────────────────────────────────────
+  sers:
+    build: .
+    container_name: sers_app
+    ports:
+      - "5000:5000"
+    environment:
+      - DATABASE_URL=postgresql://sers:sers@postgres:5432/sers
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:5000/login')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── PostgreSQL database ─────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: sers_postgres
+    environment:
+      POSTGRES_DB:       sers
+      POSTGRES_USER:     sers
+      POSTGRES_PASSWORD: sers
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sers -d sers"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ── Adminer — live database UI ──────────────────────────────────────────────
+  adminer:
+    image: adminer:4
+    container_name: sers_adminer
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+    driver: local

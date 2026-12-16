@@ -9,13 +9,10 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
-
 defaults:
   run:
-    # If your repo root is the parent of Main Code Files, change this to:
-    #   working-directory: "Main Code Files"
-    # If you ran git init INSIDE Main Code Files, leave it as:
-    working-directory: .
+    working-directory: src
+
 
 jobs:
   # ── Job 1: Run unit tests ───────────────────────────────────────────────────
